@@ -1,0 +1,8 @@
+modLoader="lowcodefml"
+loaderVersion="[13,)"
+license="All Rights Reserved"
+
+[[mods]]
+modId="storagechecks"
+version="1.0.0"
+displayName="大容量存储库测试"

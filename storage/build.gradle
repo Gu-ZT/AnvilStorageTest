@@ -9,6 +9,15 @@ javadoc {
 }
 
 dependencies {
-    api "dev.anvilcraft.lib:anvillib-util-neoforge-26.4:${anvillib_version}"
     implementation "dev.anvilcraft.lib:anvillib-codec-neoforge-26.4:${anvillib_version}"
+}
+
+neoForge {
+    mods {
+        storagechecks { sourceSet sourceSets.main }
+    }
+    unitTest {
+        enable()
+        testedMod = mods.storagechecks
+    }
 }
