@@ -17,6 +17,7 @@ import net.minecraft.tags.TagLoader;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.neoforged.neoforge.network.connection.ConnectionType;
+import net.neoforged.neoforge.transfer.EmptyResourceHandler;
 import net.neoforged.neoforge.transfer.item.ItemResource;
 import net.neoforged.neoforge.transfer.transaction.Transaction;
 import org.junit.jupiter.api.Assertions;
@@ -198,6 +199,49 @@ class ItemStorageTest {
         Assertions.assertTrue(restored.isDirty());
         Assertions.assertTrue(restored.removeEmpty(id));
         Assertions.assertTrue(restored.find(id).isEmpty());
+    }
+
+    @Test
+    void indexedTransferRollsBackBothSidesAndHonorsRemainingSpace() {
+        var source = new ItemStorage(StorageLimits.unlimited(), this.changes::incrementAndGet);
+        var port = new ItemStorage(StorageLimits.shared(64), this.changes::incrementAndGet);
+        var target = new ItemStorage(StorageLimits.shared(12), this.changes::incrementAndGet);
+        var access = new StorageAccess(new LinkedStorage(source, List.of(port)), item -> true, item -> false);
+        try (var setup = Transaction.openRoot()) {
+            source.insert(this.stone, 3, setup);
+            port.insert(this.stone, 20, setup);
+            target.insert(this.stone, 2, setup);
+            setup.commit();
+        }
+        try (var simulation = Transaction.openRoot()) {
+            Assertions.assertEquals(10, access.moveTo(target, this.stone, 64, simulation));
+            Assertions.assertEquals(0, source.types());
+            Assertions.assertEquals(13, port.count(this.stone));
+            Assertions.assertEquals(12, target.count(this.stone));
+        }
+        Assertions.assertEquals(3, source.count(this.stone));
+        Assertions.assertEquals(20, port.count(this.stone));
+        Assertions.assertEquals(2, target.count(this.stone));
+        try (var transfer = Transaction.openRoot()) {
+            Assertions.assertEquals(10, access.moveTo(target, this.stone, 64, transfer));
+            Assertions.assertEquals(0, access.moveTo(target, this.stone, 64, transfer));
+            transfer.commit();
+        }
+        Assertions.assertEquals(13, port.count(this.stone));
+        Assertions.assertEquals(12, target.count(this.stone));
+    }
+
+    @Test
+    void disconnectedAccessRejectsEvenDisposableItemsAndStaleIndices() {
+        var access = new StorageAccess(EmptyResourceHandler::instance, item -> true, item -> true);
+        Assertions.assertTrue(access.getResource(1).isEmpty());
+        Assertions.assertEquals(0, access.getAmountAsLong(1));
+        Assertions.assertEquals(0, access.getCapacityAsLong(1, this.stone));
+        try (var transaction = Transaction.openRoot()) {
+            Assertions.assertEquals(0, access.insert(this.stone, 3, transaction));
+            Assertions.assertEquals(0, access.insert(1, this.stone, 3, transaction));
+            Assertions.assertEquals(0, access.extract(1, this.stone, 3, transaction));
+        }
     }
 
     @Test

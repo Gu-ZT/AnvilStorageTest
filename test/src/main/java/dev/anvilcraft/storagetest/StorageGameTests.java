@@ -38,6 +38,7 @@ public final class StorageGameTests {
             "automation", StorageGameTests::automation,
             "hopper", StorageGameTests::hopper,
             "sampler", StorageGameTests::sampler,
+            "cached_access", StorageGameTests::cachedAccess,
             "menu_transfer", StorageMenuTests::transfer,
             "menu_pages", StorageMenuTests::pages
         );
@@ -99,6 +100,41 @@ public final class StorageGameTests {
         }
         var storage = test.getBlockEntity(POS, StorageBlockEntity.class).storage(test.getLevel());
         test.assertTrue(storage.count(pickaxe) == 32 && storage.usedSpace() == 2048, "能力与方块库存不一致");
+        test.succeed();
+    }
+
+    private static void cachedAccess(GameTestHelper test) {
+        test.setBlock(POS, AnvilStorageTest.CRATE.get());
+        test.setBlock(POS.above(), AnvilStorageTest.CRATE.get());
+        var first = test.getBlockEntity(POS, StorageBlockEntity.class);
+        var original = first.storage(test.getLevel());
+        var iron = ItemResource.of(Items.IRON_INGOT);
+        try (var setup = Transaction.openRoot()) {
+            original.insert(iron, 4, setup);
+            setup.commit();
+        }
+        // 创造模式复制设备只复制引用。清空并拆掉一个方块后，另一个方块仍可能持有缓存入口。
+        var copy = new ItemStack(AnvilStorageTest.CRATE.get());
+        copy.applyComponents(first.collectComponents());
+        var second = test.getBlockEntity(POS.above(), StorageBlockEntity.class);
+        second.applyComponentsFromItemStack(copy);
+        var access = Objects.requireNonNull(second.access());
+        try (var drain = Transaction.openRoot()) {
+            test.assertTrue(access.extract(iron, 4, drain) == 4, "复制的引用无法访问原库存");
+            drain.commit();
+        }
+        test.assertTrue(original.types() == 0, "复制引用不能复制物品");
+        test.setBlock(POS, Blocks.AIR);
+        try (var refill = Transaction.openRoot()) {
+            test.assertTrue(access.insert(iron, 6, refill) == 6, "缓存入口应能重新绑定空库存");
+            refill.commit();
+        }
+        test.assertTrue(second.storage(test.getLevel()).count(iron) == 6, "物品被写进已释放的库存");
+        test.setBlock(POS.above(), Blocks.AIR);
+        try (var detached = Transaction.openRoot()) {
+            test.assertTrue(access.insert(iron, 1, detached) == 0, "拆除后的缓存入口不应继续写入");
+            test.assertTrue(access.extract(0, iron, 1, detached) == 0, "拆除后的缓存入口不应继续取出");
+        }
         test.succeed();
     }
 

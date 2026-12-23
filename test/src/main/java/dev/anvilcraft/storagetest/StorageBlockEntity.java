@@ -14,6 +14,9 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.saveddata.SavedDataType;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
+import net.neoforged.neoforge.transfer.EmptyResourceHandler;
+import net.neoforged.neoforge.transfer.ResourceHandler;
+import net.neoforged.neoforge.transfer.item.ItemResource;
 import org.jspecify.annotations.Nullable;
 
 import java.util.UUID;
@@ -47,11 +50,23 @@ public final class StorageBlockEntity extends BlockEntity {
     }
 
     @Nullable StorageAccess access() {
-        if (!(this.level instanceof ServerLevel server) || this.isRemoved()) {
+        if (!(this.level instanceof ServerLevel) || this.isRemoved()) {
             return null;
         }
         // 禁止嵌入已绑定的存储设备，以免把唯一引用存进它自己。
-        return new StorageAccess(this.storage(server), item -> !item.has(AnvilStorageTest.STORAGE_ID.get()), item -> false);
+        return new StorageAccess(this::currentTarget, item -> !item.has(AnvilStorageTest.STORAGE_ID.get()), item -> false);
+    }
+
+    private ResourceHandler<ItemResource> currentTarget() {
+        if (this.isRemoved() || !(this.level instanceof ServerLevel server)) {
+            return EmptyResourceHandler.instance();
+        }
+        return this.storage(server);
+    }
+
+    boolean references(ItemStorage storage) {
+        return this.storageId != null && this.level instanceof ServerLevel server
+            && directory(server).find(this.storageId).orElse(null) == storage;
     }
 
     boolean hasContents() {

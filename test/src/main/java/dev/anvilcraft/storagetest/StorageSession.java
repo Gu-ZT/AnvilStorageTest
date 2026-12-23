@@ -40,7 +40,7 @@ final class StorageSession {
     boolean valid(Player player) {
         return player.level() instanceof ServerLevel server && this.source.getLevel() == server
             && !this.source.isRemoved() && Container.stillValidBlockEntity(this.source, player)
-            && this.source.storage(server) == this.storage;
+            && this.source.references(this.storage);
     }
 
     void search(StorageQuery query, int index) {
@@ -104,14 +104,8 @@ final class StorageSession {
         if (single) {
             limit = 1;
         }
-        int amount = (int) Math.min(limit, this.storage.count(resource));
-        if (amount == 0) {
-            return;
-        }
-        // 先尝试放入目标，再从索引扣除完全相同的数量。目标放不下的部分留在原处。
         try (var transaction = Transaction.openRoot()) {
-            int inserted = ResourceHandlerUtil.insertStacking(to, resource, amount, transaction);
-            if (inserted > 0 && this.access.extract(resource, inserted, transaction) == inserted) {
+            if (this.access.moveTo(to, resource, limit, transaction) > 0) {
                 transaction.commit();
             }
         }
