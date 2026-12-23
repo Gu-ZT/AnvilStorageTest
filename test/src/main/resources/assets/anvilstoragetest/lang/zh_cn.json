@@ -20,5 +20,10 @@
   "screen.anvilstoragetest.empty": "没有匹配的物品",
   "screen.anvilstoragetest.store": "手持物品点击存入，右键存一件；Shift 点击背包快速存入",
   "screen.anvilstoragetest.take": "左键取一组，右键取一件，Shift 点击移入背包",
-  "screen.anvilstoragetest.filter": "支持 @命名空间、#标签、物品 ID 和服务端名称"
+  "screen.anvilstoragetest.filter": "支持 @命名空间、#标签、物品 ID 和服务端名称",
+  "item.anvilstoragetest.storage_sampler": "库存样本生成器",
+  "message.anvilstoragetest.creative_only": "只有创造模式可以生成样本",
+  "message.anvilstoragetest.not_empty": "请对空设备使用，现有库存未改动",
+  "message.anvilstoragetest.filled": "已写入 48 种样本，空手右键查看",
+  "message.anvilstoragetest.no_space": "可用空间不足，未写入样本"
 }

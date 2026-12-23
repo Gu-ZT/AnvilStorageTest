@@ -8,8 +8,10 @@ import net.minecraft.gametest.framework.FunctionGameTestInstance;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.gametest.framework.TestData;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.HopperBlockEntity;
@@ -35,6 +37,7 @@ public final class StorageGameTests {
             "relocate", StorageGameTests::relocate,
             "automation", StorageGameTests::automation,
             "hopper", StorageGameTests::hopper,
+            "sampler", StorageGameTests::sampler,
             "menu_transfer", StorageMenuTests::transfer,
             "menu_pages", StorageMenuTests::pages
         );
@@ -96,6 +99,27 @@ public final class StorageGameTests {
         }
         var storage = test.getBlockEntity(POS, StorageBlockEntity.class).storage(test.getLevel());
         test.assertTrue(storage.count(pickaxe) == 32 && storage.usedSpace() == 2048, "能力与方块库存不一致");
+        test.succeed();
+    }
+
+    private static void sampler(GameTestHelper test) {
+        test.setBlock(POS, AnvilStorageTest.STATION.get());
+        var source = test.getBlockEntity(POS, StorageBlockEntity.class);
+        var storage = source.storage(test.getLevel());
+        var survival = test.makeMockPlayer(GameType.SURVIVAL);
+        survival.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(AnvilStorageTest.SAMPLER.get()));
+        test.useBlock(POS, survival);
+        test.assertTrue(storage.types() == 0, "生存模式不可生成样本");
+        var creative = test.makeMockPlayer(GameType.CREATIVE);
+        creative.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(AnvilStorageTest.SAMPLER.get()));
+        test.useBlock(POS, creative);
+        test.useBlock(POS, creative);
+        test.assertTrue(storage.types() == 48 && storage.revision() == 1, "样本应一次提交且不能覆盖已有库存");
+        test.assertTrue(storage.count(ItemResource.of(Items.IRON_INGOT)) == Integer.MAX_VALUE + 512L, "超维存储站的样本数量被截断");
+        test.setBlock(POS.above(), AnvilStorageTest.CRATE.get());
+        test.useBlock(POS.above(), creative);
+        var crate = test.getBlockEntity(POS.above(), StorageBlockEntity.class).storage(test.getLevel());
+        test.assertTrue(crate.usedSpace() == 1707 && crate.types() == 48, "普通货箱的样本空间不正确");
         test.succeed();
     }
 

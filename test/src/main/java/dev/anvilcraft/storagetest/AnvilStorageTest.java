@@ -4,6 +4,7 @@ import dev.anvilcraft.lib.v2.network.register.NetworkRegistrar;
 import dev.anvilcraft.lib.v2.registrum.Registrum;
 import dev.anvilcraft.lib.v2.registrum.util.entry.BlockEntityEntry;
 import dev.anvilcraft.lib.v2.registrum.util.entry.BlockEntry;
+import dev.anvilcraft.lib.v2.registrum.util.entry.ItemEntry;
 import dev.anvilcraft.lib.v2.registrum.util.entry.MenuEntry;
 import dev.anvilcraft.lib.v2.registrum.util.entry.data.DataComponentEntry;
 import dev.anvilcraft.storage.StorageLimits;
@@ -25,6 +26,7 @@ public final class AnvilStorageTest {
     private static final Registrum REGISTRUM = Registrum.create(ID).defaultCreativeTab(CreativeModeTabs.REDSTONE_BLOCKS);
     static final DataComponentEntry<UUID> STORAGE_ID = REGISTRUM.dataComponent("storage_id", UUID.class)
         .persistent(UUIDUtil.CODEC).networkSynchronized(UUIDUtil.STREAM_CODEC).register();
+    static final ItemEntry<StorageSamplerItem> SAMPLER = REGISTRUM.item("storage_sampler", StorageSamplerItem::new).register();
     static final BlockEntry<StorageBlock> CRATE = storage("crate", StorageLimits.shared(2048));
     static final BlockEntry<StorageBlock> LARGE_CRATE = storage("large_crate", StorageLimits.shared(65536));
     static final BlockEntry<StorageBlock> SHULKER_STORAGE = storage("shulker_storage", StorageLimits.perType(1024, 65536));

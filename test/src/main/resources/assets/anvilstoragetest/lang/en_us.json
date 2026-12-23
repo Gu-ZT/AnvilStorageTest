@@ -20,5 +20,10 @@
   "screen.anvilstoragetest.empty": "No matching items",
   "screen.anvilstoragetest.store": "Click to store, right-click for one. Shift-click inventory to deposit.",
   "screen.anvilstoragetest.take": "Click for a stack, right-click for one, Shift-click to move to inventory.",
-  "screen.anvilstoragetest.filter": "Search by @namespace, #tag, item ID or server name."
+  "screen.anvilstoragetest.filter": "Search by @namespace, #tag, item ID or server name.",
+  "item.anvilstoragetest.storage_sampler": "Storage Sampler",
+  "message.anvilstoragetest.creative_only": "Only creative players can generate samples",
+  "message.anvilstoragetest.not_empty": "Use on an empty device. Existing items were not changed.",
+  "message.anvilstoragetest.filled": "Added 48 sample types. Right-click with an empty hand to inspect.",
+  "message.anvilstoragetest.no_space": "Not enough space. No samples added."
 }
