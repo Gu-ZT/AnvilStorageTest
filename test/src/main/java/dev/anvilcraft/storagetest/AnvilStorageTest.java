@@ -2,16 +2,19 @@ package dev.anvilcraft.storagetest;
 
 import dev.anvilcraft.lib.v2.network.register.NetworkRegistrar;
 import dev.anvilcraft.lib.v2.registrum.Registrum;
+import dev.anvilcraft.lib.v2.registrum.providers.ProviderType;
 import dev.anvilcraft.lib.v2.registrum.util.entry.BlockEntityEntry;
 import dev.anvilcraft.lib.v2.registrum.util.entry.BlockEntry;
 import dev.anvilcraft.lib.v2.registrum.util.entry.ItemEntry;
 import dev.anvilcraft.lib.v2.registrum.util.entry.MenuEntry;
 import dev.anvilcraft.lib.v2.registrum.util.entry.data.DataComponentEntry;
+import dev.anvilcraft.lib.v2.util.nullness.NonNullBiConsumer;
 import dev.anvilcraft.storage.StorageLimits;
 import dev.anvilcraft.storagetest.client.StorageScreen;
 import net.minecraft.core.UUIDUtil;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.CreativeModeTabs;
+import net.minecraft.world.item.Item;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.neoforge.capabilities.Capabilities;
@@ -47,7 +50,13 @@ public final class AnvilStorageTest {
     }
 
     private static BlockEntry<StorageBlock> storage(String name, StorageLimits limits) {
-        return REGISTRUM.block(name, properties -> new StorageBlock(properties, limits)).simpleItem().register();
+        // 背包、掉落物和菜单共用方块译名，语言文件只由方块注册一次。
+        return REGISTRUM.block(name, properties -> new StorageBlock(properties, limits))
+            .item()
+            .properties(Item.Properties::useBlockDescriptionPrefix)
+            .setData(ProviderType.LANG, NonNullBiConsumer.noop())
+            .build()
+            .register();
     }
 
     private static void registerCapabilities(RegisterCapabilitiesEvent event) {

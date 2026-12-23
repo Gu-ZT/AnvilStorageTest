@@ -159,8 +159,8 @@ public final class StorageClientTest {
     }
 
     private void device(Direction direction, int slot, StorageLimits limits, String name) {
-        this.step("放置 " + name, () -> use(slot, this.origin.relative(direction).below()),
-            () -> player().level().getBlockEntity(this.origin.relative(direction)) instanceof StorageBlockEntity);
+        this.step("放置并核对物品译名 " + name, () -> use(slot, this.origin.relative(direction).below()),
+            () -> this.hasLocalizedDevice(direction, slot));
         this.menuStep("生成样本并打开 " + name, () -> {
             var pos = this.origin.relative(direction);
             use(4, pos);
@@ -168,6 +168,17 @@ public final class StorageClientTest {
         }, view -> view.limits().equals(limits) && view.types() == 48 && view.page().items().size() == 36
             && view.page().pages() == 2 && (limits.mode() != StorageMode.SHARED || view.usedSpace() == 1707));
         this.capture(name, 5, 52);
+    }
+
+    private boolean hasLocalizedDevice(Direction direction, int slot) {
+        var pos = this.origin.relative(direction);
+        if (!(player().level().getBlockEntity(pos) instanceof StorageBlockEntity entity)) {
+            return false;
+        }
+        var block = entity.getBlockState().getBlock();
+        var stack = player().getInventory().getItem(slot);
+        String title = block.getName().getString();
+        return stack.is(block.asItem()) && !title.equals(block.getDescriptionId()) && title.equals(stack.getHoverName().getString());
     }
 
     private void capture(String name, int x, int y) {
@@ -271,16 +282,18 @@ public final class StorageClientTest {
         this.step("重新放置掉落物", () -> use(this.carriedStation(), this.origin.south().below()),
             () -> player().level().getBlockEntity(this.origin.south()) instanceof StorageBlockEntity);
         this.verifyStation("重新放置后");
+        this.closeMenu();
         this.saveAndQuit(client);
         this.step("重进测试世界", () -> client.createWorldOpenFlows().openWorld(this.world, client::stop), this::inWorld);
         this.verifyStation("重进世界后");
+        this.capture("reloaded-iron", 18, 52);
+        this.closeMenu();
     }
 
     private void verifyStation(String stage) {
         this.menuStep(stage + "打开站点", () -> use(7, this.origin.south()), view -> view.types() == 48);
-        this.menuStep(stage + "铁锭数量", () -> input().search("iron_ingot"), view -> hasIron(view, IRON + 3));
         this.menuStep(stage + "保留组件", () -> input().search("S-45"), StorageClientTest::namedPaper);
-        this.closeMenu();
+        this.menuStep(stage + "铁锭数量", () -> input().search("iron_ingot"), view -> hasIron(view, IRON + 3));
     }
 
     private void closeMenu() {
