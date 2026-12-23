@@ -1,0 +1,44 @@
+package dev.anvilcraft.storagetest;
+
+import dev.anvilcraft.storage.StorageLimits;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.EntityBlock;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.material.PushReaction;
+
+/// 四种设备共用实体，容量由新放置的方块决定。
+public final class StorageBlock extends Block implements EntityBlock {
+    private final StorageLimits limits;
+
+    StorageBlock(Properties properties, StorageLimits limits) {
+        super(properties.strength(1.5f, 1200).pushReaction(PushReaction.IMMOVEABLE));
+        this.limits = limits;
+    }
+
+    StorageLimits limits() {
+        return this.limits;
+    }
+
+    @Override
+    public BlockEntity newBlockEntity(BlockPos pos, BlockState state) {
+        return new StorageBlockEntity(AnvilStorageTest.STORAGE.get(), pos, state);
+    }
+
+    @Override
+    public BlockState playerWillDestroy(Level level, BlockPos pos, BlockState state, Player player) {
+        // 创造模式跳过战利品表，非空容器仍须掉落库存引用。
+        if (level instanceof ServerLevel && player.preventsBlockDrops()
+            && level.getBlockEntity(pos) instanceof StorageBlockEntity entity && entity.hasContents()) {
+            ItemStack stack = new ItemStack(this);
+            stack.applyComponents(entity.collectComponents());
+            Block.popResource(level, pos, stack);
+        }
+        return super.playerWillDestroy(level, pos, state, player);
+    }
+}

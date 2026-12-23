@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/cube_bottom_top",
+  "textures": {
+    "side": "anvilstoragetest:block/large_crate",
+    "top": "anvilstoragetest:block/large_crate_top",
+    "bottom": "anvilstoragetest:block/large_crate_top"
+  }
+}
