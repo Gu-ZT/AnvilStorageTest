@@ -1,9 +1,11 @@
 package dev.anvilcraft.storage;
 
+import io.netty.buffer.Unpooled;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.NbtOps;
+import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.RegistryDataLoader;
@@ -14,6 +16,7 @@ import net.minecraft.server.packs.resources.MultiPackResourceManager;
 import net.minecraft.tags.TagLoader;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.neoforged.neoforge.network.connection.ConnectionType;
 import net.neoforged.neoforge.transfer.item.ItemResource;
 import net.neoforged.neoforge.transfer.transaction.Transaction;
 import org.junit.jupiter.api.Assertions;
@@ -204,5 +207,42 @@ class ItemStorageTest {
         var duplicate = new StorageSnapshot(StorageLimits.unlimited(), List.of(entry, entry));
         Assertions.assertThrows(IllegalArgumentException.class, () -> oversized.open(this.changes::incrementAndGet));
         Assertions.assertThrows(IllegalArgumentException.class, () -> duplicate.open(this.changes::incrementAndGet));
+    }
+
+    @Test
+    void queryFiltersSortsAndClampsPages() {
+        var named = this.stone.with(DataComponents.CUSTOM_NAME, Component.literal("样本 A"));
+        var items = List.of(new StoredItem(this.stone, 7), new StoredItem(this.pearl, 42), new StoredItem(named, Long.MAX_VALUE));
+        var query = new StorageQuery(" @Minecraft ", StorageOrder.AMOUNT);
+        var results = query.select(items);
+        Assertions.assertEquals(List.of(items.get(2), items.get(1), items.get(0)), results);
+        Assertions.assertEquals(List.of(items.get(2)), new StorageQuery("样本 a", StorageOrder.ID).select(items));
+        Assertions.assertEquals(List.of(items.get(0), items.get(2)), new StorageQuery("stone", StorageOrder.ID).select(items));
+        Assertions.assertEquals(List.of(items.get(1)), query.select(items, resource -> resource.getMaxStackSize() < 64));
+        var page = StoragePage.of(results, Integer.MAX_VALUE, 2);
+        Assertions.assertEquals(2, page.pages());
+        Assertions.assertEquals(1, page.index());
+        Assertions.assertEquals(List.of(items.getFirst()), page.items());
+        Assertions.assertEquals(0, StoragePage.of(List.of(), -1, 2).index());
+        Assertions.assertThrows(IllegalArgumentException.class, () -> StoragePage.of(items, 0, StoragePage.MAX_SIZE + 1));
+        Assertions.assertThrows(IllegalArgumentException.class, () -> new StoragePage(0, 2, 1, List.of()));
+    }
+
+    @Test
+    void pageCodecKeepsFullCountsAndComponents() {
+        var named = this.pearl.with(DataComponents.CUSTOM_NAME, Component.literal("保留组件"));
+        var page = StoragePage.of(List.of(new StoredItem(named, Long.MAX_VALUE)), 0, 36);
+        var limits = StorageLimits.perType(1024, 65536);
+        var registry = RegistryLayer.createRegistryAccess().compositeAccess();
+        var buffer = new RegistryFriendlyByteBuf(Unpooled.buffer(), registry, ConnectionType.NEOFORGE);
+        try {
+            StorageLimits.STREAM_CODEC.encode(buffer, limits);
+            StoragePage.STREAM_CODEC.encode(buffer, page);
+            Assertions.assertEquals(limits, StorageLimits.STREAM_CODEC.decode(buffer));
+            Assertions.assertEquals(page, StoragePage.STREAM_CODEC.decode(buffer));
+            Assertions.assertFalse(buffer.isReadable());
+        } finally {
+            buffer.release();
+        }
     }
 }
