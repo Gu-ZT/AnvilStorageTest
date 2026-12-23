@@ -1,5 +1,14 @@
 base.archivesName = 'anvil-storage-test'
 
+// 客户端回归用例只参与开发环境运行，不打入测试模组。
+sourceSets {
+    clientTest {
+        compileClasspath += sourceSets.main.output + sourceSets.main.compileClasspath
+    }
+}
+
+def clientTestDir = layout.buildDirectory.dir('client-test')
+
 dependencies {
     implementation project(':storage')
     ['codec', 'util', 'registrum', 'network', 'rpc'].each { module ->
@@ -14,12 +23,19 @@ neoForge {
         anvilstoragetest {
             sourceSet sourceSets.main
             sourceSet project(':storage').sourceSets.main
+            sourceSet sourceSets.clientTest
         }
     }
     runs {
         client {
             client()
             gameDirectory = file('run-26.4.1')
+        }
+        clientTest {
+            client()
+            gameDirectory = clientTestDir
+            systemProperty 'anvilstoragetest.clientTest', 'true'
+            programArguments.addAll '--width', '960', '--height', '540'
         }
         data {
             clientData()
@@ -32,6 +48,29 @@ neoForge {
             type = 'gameTestServer'
             gameDirectory = layout.buildDirectory.dir('gametest-run')
             systemProperty 'neoforge.enabledGameTestNamespaces', 'anvilstoragetest'
+        }
+    }
+}
+
+tasks.named('runClientTest') {
+    doFirst {
+        def options = clientTestDir.get().file('options.txt').asFile
+        if (!options.exists()) {
+            options.parentFile.mkdirs()
+            options.setText('''lang:zh_cn
+onboardAccessibility:false
+pauseOnLostFocus:false
+renderDistance:4
+simulationDistance:5
+maxFps:60
+soundCategory_master:0.0
+tutorialStep:none
+''', 'UTF-8')
+        }
+    }
+    doLast {
+        if (!clientTestDir.get().file('logs/latest.log').asFile.getText('UTF-8').contains('STORAGE_CLIENT_TEST_PASS')) {
+            throw new GradleException('存储客户端测试未通过，请检查 test/build/client-test/logs/latest.log')
         }
     }
 }
