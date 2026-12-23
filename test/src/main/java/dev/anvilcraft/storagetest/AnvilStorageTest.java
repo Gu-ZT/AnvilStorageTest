@@ -1,10 +1,13 @@
 package dev.anvilcraft.storagetest;
 
+import dev.anvilcraft.lib.v2.network.register.NetworkRegistrar;
 import dev.anvilcraft.lib.v2.registrum.Registrum;
 import dev.anvilcraft.lib.v2.registrum.util.entry.BlockEntityEntry;
 import dev.anvilcraft.lib.v2.registrum.util.entry.BlockEntry;
+import dev.anvilcraft.lib.v2.registrum.util.entry.MenuEntry;
 import dev.anvilcraft.lib.v2.registrum.util.entry.data.DataComponentEntry;
 import dev.anvilcraft.storage.StorageLimits;
+import dev.anvilcraft.storagetest.client.StorageScreen;
 import net.minecraft.core.UUIDUtil;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.CreativeModeTabs;
@@ -12,6 +15,7 @@ import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent;
+import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 
 import java.util.UUID;
 
@@ -28,7 +32,10 @@ public final class AnvilStorageTest {
     static final BlockEntityEntry<StorageBlockEntity> STORAGE = REGISTRUM.blockEntity("storage", StorageBlockEntity::new)
         .validBlocks(CRATE, LARGE_CRATE, SHULKER_STORAGE, STATION).register();
 
+    static final MenuEntry<StorageMenu> MENU = REGISTRUM.menu("storage", StorageMenu::client, () -> StorageScreen::new).register();
+
     public AnvilStorageTest(IEventBus bus) {
+        bus.addListener((RegisterPayloadHandlersEvent event) -> NetworkRegistrar.register(event.registrar("1"), ID));
         bus.addListener(AnvilStorageTest::registerCapabilities);
         StorageGameTests.register(REGISTRUM, bus);
     }

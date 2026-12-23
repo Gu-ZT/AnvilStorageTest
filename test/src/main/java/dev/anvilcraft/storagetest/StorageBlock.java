@@ -3,6 +3,9 @@ package dev.anvilcraft.storagetest;
 import dev.anvilcraft.storage.StorageLimits;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.SimpleMenuProvider;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
@@ -11,6 +14,7 @@ import net.minecraft.world.level.block.EntityBlock;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.PushReaction;
+import net.minecraft.world.phys.BlockHitResult;
 
 /// 四种设备共用实体，容量由新放置的方块决定。
 public final class StorageBlock extends Block implements EntityBlock {
@@ -28,6 +32,14 @@ public final class StorageBlock extends Block implements EntityBlock {
     @Override
     public BlockEntity newBlockEntity(BlockPos pos, BlockState state) {
         return new StorageBlockEntity(AnvilStorageTest.STORAGE.get(), pos, state);
+    }
+
+    @Override
+    protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
+        if (player instanceof ServerPlayer serverPlayer && level.getBlockEntity(pos) instanceof StorageBlockEntity entity) {
+            serverPlayer.openMenu(new SimpleMenuProvider((id, inventory, owner) -> new StorageMenu(id, inventory, entity), this.getName()));
+        }
+        return InteractionResult.SUCCESS;
     }
 
     @Override

@@ -34,7 +34,9 @@ public final class StorageGameTests {
         Map<String, Consumer<GameTestHelper>> tests = Map.of(
             "relocate", StorageGameTests::relocate,
             "automation", StorageGameTests::automation,
-            "hopper", StorageGameTests::hopper
+            "hopper", StorageGameTests::hopper,
+            "menu_transfer", StorageMenuTests::transfer,
+            "menu_pages", StorageMenuTests::pages
         );
         tests.forEach((name, function) -> registrum.simple(name, Registries.TEST_FUNCTION, () -> function));
         bus.addListener((RegisterGameTestsEvent event) -> {

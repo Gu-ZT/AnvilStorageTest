@@ -1,0 +1,265 @@
+package dev.anvilcraft.storagetest.client;
+
+import dev.anvilcraft.storage.StorageMode;
+import dev.anvilcraft.storage.StorageOrder;
+import dev.anvilcraft.storage.StoredItem;
+import dev.anvilcraft.storagetest.StorageMenu;
+import dev.anvilcraft.storagetest.network.SearchStoragePacket;
+import dev.anvilcraft.storagetest.network.StorageAction;
+import dev.anvilcraft.storagetest.network.StorageClickPacket;
+import dev.anvilcraft.storagetest.network.StorageView;
+import net.minecraft.ChatFormatting;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.entity.player.Inventory;
+import net.neoforged.neoforge.client.network.ClientPacketDistributor;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.Optional;
+
+/// 物品区只绘制服务端发来的当前页。背包和鼠标持有物仍由原版菜单同步。
+public final class StorageScreen extends AbstractContainerScreen<StorageMenu> {
+    private static final int GRID_X = 8;
+    private static final int GRID_Y = 43;
+    private static final int COLUMNS = 9;
+    private static final int CELL_WIDTH = 22;
+    private static final int CELL_HEIGHT = 20;
+    private static final List<String> SUFFIXES = List.of("", "k", "M", "G", "T", "P", "E");
+    private static final int ACCENT = 0xff6de2c8;
+    private static final int TEXT = 0xffeff4fa;
+    private String text = "";
+    private StorageOrder order = StorageOrder.SLOT;
+    private int searchDelay;
+    private boolean pressedCell;
+
+    public StorageScreen(StorageMenu menu, Inventory inventory, Component title) {
+        super(menu, inventory, title, 214, 230);
+    }
+
+    @Override
+    protected void init() {
+        super.init();
+        var hint = label("search");
+        var search = new EditBox(this.font, this.leftPos + 9, this.topPos + 23, 133, 16, hint);
+        search.setHint(hint);
+        search.setMaxLength(SearchStoragePacket.MAX_LENGTH);
+        search.setValue(this.text);
+        search.setResponder(value -> {
+            this.text = value;
+            this.searchDelay = 4;
+        });
+        this.addRenderableWidget(search);
+        this.addRenderableWidget(Button.builder(this.orderName(), button -> {
+            this.order = switch (this.order) {
+                case SLOT -> StorageOrder.ID;
+                case ID -> StorageOrder.AMOUNT;
+                case AMOUNT -> StorageOrder.SLOT;
+            };
+            button.setMessage(this.orderName());
+            this.request(0);
+        }).bounds(this.leftPos + 146, this.topPos + 22, 59, 18).tooltip(label("order")).build());
+        this.addRenderableWidget(Button.builder(Component.literal("<"), button -> this.turn(-1))
+            .bounds(this.leftPos + 103, this.topPos + 126, 18, 17).tooltip(label("previous")).build());
+        this.addRenderableWidget(Button.builder(Component.literal(">"), button -> this.turn(1))
+            .bounds(this.leftPos + 187, this.topPos + 126, 18, 17).tooltip(label("next")).build());
+    }
+
+    private static Component label(String key, Object... args) {
+        return Component.translatable("screen.anvilstoragetest." + key, args);
+    }
+
+    private Component orderName() {
+        return label("order." + this.order.name().toLowerCase(Locale.ROOT));
+    }
+
+    @Override
+    protected void containerTick() {
+        super.containerTick();
+        if (this.searchDelay > 0) {
+            this.searchDelay--;
+            if (this.searchDelay == 0) {
+                this.request(0);
+            }
+        }
+    }
+
+    private void request(int page) {
+        this.searchDelay = 0;
+        ClientPacketDistributor.sendToServer(new SearchStoragePacket(this.menu.containerId, page, this.text, this.order));
+    }
+
+    private void turn(int delta) {
+        var view = this.menu.view();
+        if (view == null || this.searchDelay != 0) {
+            return;
+        }
+        int next = view.page().index() + delta;
+        if (next >= 0 && next < view.page().pages()) {
+            this.request(next);
+        }
+    }
+
+    @Override
+    public void extractBackground(GuiGraphicsExtractor graphics) {
+        super.extractBackground(graphics);
+        graphics.pose().pushMatrix();
+        graphics.pose().translate(this.leftPos, this.topPos);
+        graphics.fill(0, 0, this.imageWidth, this.imageHeight, 0xff111720);
+        graphics.fill(1, 1, this.imageWidth - 1, this.imageHeight - 1, 0xff384659);
+        graphics.fill(2, 2, this.imageWidth - 2, this.imageHeight - 2, 0xff202936);
+        graphics.fill(9, 18, 205, 19, 0xff465568);
+        var view = this.menu.view();
+        if (view != null) {
+            graphics.fill(9, 18, 9 + (int) (196 * fullness(view)), 19, ACCENT);
+        }
+        int hovered = this.cellAt(graphics.mouseX(), graphics.mouseY());
+        for (int index = 0; index < StorageMenu.PAGE_SIZE; index++) {
+            int x = GRID_X + index % COLUMNS * CELL_WIDTH;
+            int y = GRID_Y + index / COLUMNS * CELL_HEIGHT;
+            int color = index == hovered ? 0xff42615f : 0xff111923;
+            graphics.fill(x, y, x + CELL_WIDTH - 1, y + CELL_HEIGHT - 1, color);
+        }
+        for (var slot : this.menu.slots) {
+            graphics.fill(slot.x - 1, slot.y - 1, slot.x + 16, slot.y + 16, 0xff111923);
+        }
+        graphics.pose().popMatrix();
+    }
+
+    private static double fullness(StorageView view) {
+        return switch (view.limits().mode()) {
+            case SHARED -> (double) view.usedSpace() / Math.max(1, view.limits().space());
+            case PER_TYPE -> (double) view.types() / Math.max(1, view.limits().types());
+            case UNLIMITED -> 0;
+        };
+    }
+
+    private static Component capacity(StorageView view) {
+        return switch (view.limits().mode()) {
+            case SHARED -> label("space", view.usedSpace(), view.limits().space());
+            case PER_TYPE -> label("types", view.types(), view.limits().types());
+            case UNLIMITED -> label("unlimited", view.types());
+        };
+    }
+
+    @Override
+    protected void extractLabels(GuiGraphicsExtractor graphics) {
+        var view = this.menu.view();
+        if (view == null) {
+            graphics.centeredText(this.font, label("loading"), 107, 78, TEXT);
+            return;
+        }
+        var capacity = capacity(view);
+        int right = 205 - this.font.width(capacity);
+        String title = this.font.plainSubstrByWidth(this.title.getString(), right - 13);
+        graphics.text(this.font, title, 9, 7, TEXT, false);
+        graphics.text(this.font, capacity, right, 7, ACCENT, false);
+        var page = view.page();
+        graphics.text(this.font, label("matches", page.matches()), 9, 131, TEXT, false);
+        graphics.centeredText(this.font, (page.index() + 1) + " / " + page.pages(), 154, 131, TEXT);
+        int hovered = this.cellAt(graphics.mouseX(), graphics.mouseY());
+        for (int index = 0; index < page.items().size(); index++) {
+            this.drawItem(graphics, page.items().get(index), index, index == hovered);
+        }
+        if (page.items().isEmpty()) {
+            graphics.centeredText(this.font, label("empty"), 107, 78, TEXT);
+        }
+        if (hovered >= page.items().size() && hovered >= 0) {
+            graphics.setTooltipForNextFrame(label("store"), graphics.mouseX(), graphics.mouseY());
+        }
+        int y = graphics.mouseY() - this.topPos;
+        if (y >= 4 && y <= 19 && graphics.mouseX() >= this.leftPos + 8 && graphics.mouseX() < this.leftPos + 206) {
+            var lines = new ArrayList<Component>();
+            lines.add(this.title);
+            lines.add(capacity);
+            if (view.limits().mode() == StorageMode.PER_TYPE) {
+                lines.add(label("per_type", view.limits().space()));
+            }
+            lines.add(label("filter"));
+            graphics.setTooltipForNextFrame(this.font, lines, Optional.empty(), graphics.mouseX(), graphics.mouseY());
+        }
+    }
+
+    private void drawItem(GuiGraphicsExtractor graphics, StoredItem item, int index, boolean hovered) {
+        int x = GRID_X + index % COLUMNS * CELL_WIDTH;
+        int y = GRID_Y + index / COLUMNS * CELL_HEIGHT;
+        var stack = item.resource().toStack();
+        graphics.item(stack, x + 2, y + 1);
+
+        graphics.pose().pushMatrix();
+        graphics.pose().translate(x + CELL_WIDTH - 2, y + 12);
+        graphics.pose().scale(0.72f);
+        var amount = compact(item.amount());
+        graphics.text(this.font, amount, -this.font.width(amount), 0, TEXT);
+        graphics.pose().popMatrix();
+        if (hovered) {
+            var lines = new ArrayList<>(Screen.getTooltipFromItem(this.minecraft, stack));
+            lines.add(Component.translatable("screen.anvilstoragetest.count", item.amount()).withStyle(ChatFormatting.AQUA));
+            lines.add(label("take"));
+            graphics.setTooltipForNextFrame(this.font, lines, Optional.empty(), graphics.mouseX(), graphics.mouseY());
+        }
+    }
+
+    private static String compact(long amount) {
+        int unit = 0;
+        while (amount >= 1000) {
+            amount /= 1000;
+            unit++;
+        }
+        return amount + SUFFIXES.get(unit);
+    }
+
+    private int cellAt(double mouseX, double mouseY) {
+        double x = mouseX - this.leftPos - GRID_X;
+        double y = mouseY - this.topPos - GRID_Y;
+        if (x < 0 || x >= COLUMNS * CELL_WIDTH || y < 0 || y >= StorageMenu.PAGE_SIZE / COLUMNS * CELL_HEIGHT) {
+            return -1;
+        }
+        return (int) y / CELL_HEIGHT * COLUMNS + (int) x / CELL_WIDTH;
+    }
+
+    @Override
+    public boolean mouseScrolled(double x, double y, double scrollX, double scrollY) {
+        if (this.cellAt(x, y) >= 0 && scrollY != 0) {
+            this.turn(scrollY < 0 ? 1 : -1);
+            return true;
+        }
+        return super.mouseScrolled(x, y, scrollX, scrollY);
+    }
+
+    @Override
+    public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+        int cell = this.cellAt(event.x(), event.y());
+        var view = this.menu.view();
+        if (cell < 0 || view == null || !event.isLeftMouse() && !event.isRightMouse()) {
+            return super.mouseClicked(event, doubleClick);
+        }
+        this.setFocused(null);
+        this.pressedCell = true;
+        StorageAction action;
+        if (!this.menu.getCarried().isEmpty()) {
+            action = event.isRightMouse() ? StorageAction.STORE_ONE : StorageAction.STORE_STACK;
+        } else if (event.hasShiftDown()) {
+            action = StorageAction.TAKE_TO_INVENTORY;
+        } else {
+            action = event.isRightMouse() ? StorageAction.TAKE_ONE : StorageAction.TAKE_STACK;
+        }
+        ClientPacketDistributor.sendToServer(new StorageClickPacket(this.menu.containerId, view.sequence(), cell, action));
+        return true;
+    }
+
+    @Override
+    public boolean mouseReleased(MouseButtonEvent event) {
+        if (this.pressedCell) {
+            this.pressedCell = false;
+            return true;
+        }
+        return super.mouseReleased(event);
+    }
+}
