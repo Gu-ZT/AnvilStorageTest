@@ -1,0 +1,43 @@
+base.archivesName = 'anvil-storage-test'
+
+dependencies {
+    implementation project(':storage')
+    ['codec', 'util', 'registrum', 'network', 'rpc'].each { module ->
+        def lib = "dev.anvilcraft.lib:anvillib-${module}-neoforge-26.4:${anvillib_version}"
+        implementation lib
+        jarJar lib
+    }
+}
+
+neoForge {
+    mods {
+        anvilstoragetest {
+            sourceSet sourceSets.main
+            sourceSet project(':storage').sourceSets.main
+        }
+    }
+    runs {
+        client {
+            client()
+            gameDirectory = file('run-26.4.1')
+        }
+        data {
+            clientData()
+            gameDirectory = layout.buildDirectory.dir('data-run')
+            programArguments.addAll '--mod', 'anvilstoragetest', '--all', '--validate',
+                '--output', layout.buildDirectory.dir('generated-data').get().asFile.absolutePath,
+                '--existing', file('src/main/resources').absolutePath
+        }
+        gameTestServer {
+            type = 'gameTestServer'
+            gameDirectory = layout.buildDirectory.dir('gametest-run')
+            systemProperty 'neoforge.enabledGameTestNamespaces', 'anvilstoragetest'
+        }
+    }
+}
+
+jar { from project(':storage').sourceSets.main.output }
+processResources {
+    inputs.property 'modVersion', project.version
+    filesMatching('META-INF/neoforge.mods.toml') { expand modVersion: project.version }
+}

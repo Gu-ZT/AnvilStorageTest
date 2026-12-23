@@ -1,0 +1,42 @@
+plugins {
+    id 'net.neoforged.moddev' version '2.0.151' apply false
+}
+
+wrapper { networkTimeout = 120000 }
+
+subprojects {
+    apply plugin: 'java-library'
+    apply plugin: 'net.neoforged.moddev'
+
+    group = 'dev.anvilcraft'
+    version = '0.1.0'
+    java.toolchain.languageVersion = JavaLanguageVersion.of(25)
+    tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8' }
+    neoForge.version = neo_version
+    neoForge.addModdingDependenciesTo(sourceSets.test)
+
+    repositories {
+        mavenCentral()
+        exclusiveContent {
+            forRepository { maven { url = 'https://server.cjsah.net:1002/maven/releases/' } }
+            filter { includeGroup 'dev.anvilcraft.lib' }
+        }
+    }
+    dependencies {
+        compileOnly 'org.jspecify:jspecify:1.0.0'
+        testImplementation platform('org.junit:junit-bom:5.11.4')
+        testImplementation 'org.junit.jupiter:junit-jupiter'
+        testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+    }
+    test { useJUnitPlatform() }
+
+    // 允许独立检出构建，指定砧艺规则文件后将风格检查纳入 check。
+    if (providers.gradleProperty('anvilStyle').isPresent()) {
+        apply plugin: 'checkstyle'
+        checkstyle {
+            toolVersion = '13.6.0'
+            configFile = rootProject.file(providers.gradleProperty('anvilStyle').get())
+            maxWarnings = 0
+        }
+    }
+}
