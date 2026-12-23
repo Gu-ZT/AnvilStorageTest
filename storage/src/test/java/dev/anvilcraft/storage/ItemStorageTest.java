@@ -24,6 +24,7 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
+import java.util.Comparator;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Stream;
@@ -347,5 +348,24 @@ class ItemStorageTest {
         Assertions.assertEquals(0, invalid.revision());
         Assertions.assertEquals(5, storage.limits().space());
         Assertions.assertEquals(5, storage.count(this.stone));
+    }
+
+    @Test
+    void registeredOrderPreservesTiesAndComparesFullAmountsBeforePaging() {
+        var order = new StorageOrder(Comparator.comparingLong(StoredItem::amount));
+        StorageOrder.REGISTRY.register(Identifier.parse("example:ascending"), order);
+        var named = this.stone.with(DataComponents.CUSTOM_NAME, Component.literal("第二种石头"));
+        var items = List.of(new StoredItem(this.pearl, Long.MAX_VALUE), new StoredItem(this.stone, 3), new StoredItem(named, 3));
+        var buffer = Unpooled.buffer();
+        try {
+            var codec = StorageOrder.REGISTRY.streamCodec();
+            codec.encode(buffer, order);
+            var results = new StorageQuery("", codec.decode(buffer)).select(items);
+            Assertions.assertEquals(List.of(items.get(1), items.get(2)), StoragePage.of(results, 0, 2).items());
+            Assertions.assertEquals(List.of(items.getFirst()), StoragePage.of(results, 1, 2).items());
+            Assertions.assertEquals(items, new StorageQuery("", StorageOrder.SLOT).select(items));
+        } finally {
+            buffer.release();
+        }
     }
 }

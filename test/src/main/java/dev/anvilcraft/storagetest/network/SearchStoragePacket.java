@@ -1,6 +1,5 @@
 package dev.anvilcraft.storagetest.network;
 
-import dev.anvilcraft.lib.v2.codec.StreamCodecUtil;
 import dev.anvilcraft.lib.v2.network.packet.IPacket;
 import dev.anvilcraft.lib.v2.network.packet.IServerboundPacket;
 import dev.anvilcraft.storage.StorageOrder;
@@ -21,7 +20,7 @@ public record SearchStoragePacket(int menuId, int index, String text, StorageOrd
         ByteBufCodecs.VAR_INT, SearchStoragePacket::menuId,
         ByteBufCodecs.VAR_INT, SearchStoragePacket::index,
         ByteBufCodecs.stringUtf8(MAX_LENGTH), SearchStoragePacket::text,
-        StreamCodecUtil.enumStreamCodec(StorageOrder.class), SearchStoragePacket::order,
+        StorageOrder.REGISTRY.streamCodec(), SearchStoragePacket::order,
         SearchStoragePacket::new
     );
 

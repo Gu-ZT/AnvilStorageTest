@@ -48,9 +48,6 @@ public record StorageQuery(String text, StorageOrder order) implements Predicate
     /// 在搜索前叠加宿主提供的分类规则，例如方块、不可堆叠物品或带特定组件的物品。
     public List<StoredItem> select(List<StoredItem> items, Predicate<ItemResource> category) {
         var results = items.stream().filter(item -> item.amount() > 0 && category.test(item.resource()) && this.test(item.resource()));
-        if (this.order != StorageOrder.SLOT) {
-            results = results.sorted(this.order.comparator());
-        }
-        return results.toList();
+        return this.order.sort(results).toList();
     }
 }

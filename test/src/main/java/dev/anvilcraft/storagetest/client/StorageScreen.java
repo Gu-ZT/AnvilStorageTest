@@ -21,7 +21,6 @@ import net.neoforged.neoforge.client.network.ClientPacketDistributor;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 import java.util.Optional;
 
 /// 物品区只绘制服务端发来的当前页。背包和鼠标持有物仍由原版菜单同步。
@@ -57,11 +56,9 @@ public final class StorageScreen extends AbstractContainerScreen<StorageMenu> {
         });
         this.addRenderableWidget(search);
         this.addRenderableWidget(Button.builder(this.orderName(), button -> {
-            this.order = switch (this.order) {
-                case SLOT -> StorageOrder.ID;
-                case ID -> StorageOrder.AMOUNT;
-                case AMOUNT -> StorageOrder.SLOT;
-            };
+            var orders = StorageOrder.REGISTRY.values();
+            int next = (orders.indexOf(this.order) + 1) % orders.size();
+            this.order = orders.get(next);
             button.setMessage(this.orderName());
             this.request(0);
         }).bounds(this.leftPos + 146, this.topPos + 22, 59, 18).tooltip(label("order")).build());
@@ -76,7 +73,8 @@ public final class StorageScreen extends AbstractContainerScreen<StorageMenu> {
     }
 
     private Component orderName() {
-        return label("order." + this.order.name().toLowerCase(Locale.ROOT));
+        var id = StorageOrder.REGISTRY.id(this.order);
+        return Component.translatableWithFallback(id.toLanguageKey("storage_order"), id.getPath());
     }
 
     @Override

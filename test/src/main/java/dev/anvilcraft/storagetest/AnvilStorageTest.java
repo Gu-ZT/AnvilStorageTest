@@ -10,6 +10,7 @@ import dev.anvilcraft.lib.v2.registrum.util.entry.MenuEntry;
 import dev.anvilcraft.lib.v2.registrum.util.entry.data.DataComponentEntry;
 import dev.anvilcraft.lib.v2.util.nullness.NonNullBiConsumer;
 import dev.anvilcraft.storage.StorageLimits;
+import dev.anvilcraft.storage.StorageOrder;
 import dev.anvilcraft.storagetest.client.StorageScreen;
 import net.minecraft.core.UUIDUtil;
 import net.minecraft.resources.Identifier;
@@ -21,6 +22,7 @@ import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 
+import java.util.Comparator;
 import java.util.UUID;
 
 @Mod(AnvilStorageTest.ID)
@@ -40,7 +42,9 @@ public final class AnvilStorageTest {
     static final MenuEntry<StorageMenu> MENU = REGISTRUM.menu("storage", StorageMenu::client, () -> StorageScreen::new).register();
 
     public AnvilStorageTest(IEventBus bus) {
-        bus.addListener((RegisterPayloadHandlersEvent event) -> NetworkRegistrar.register(event.registrar("2"), ID));
+        var byStackSize = new StorageOrder(Comparator.comparingInt(item -> item.resource().getMaxStackSize()));
+        StorageOrder.REGISTRY.register(id("stack_size"), byStackSize);
+        bus.addListener((RegisterPayloadHandlersEvent event) -> NetworkRegistrar.register(event.registrar("3"), ID));
         bus.addListener(AnvilStorageTest::registerCapabilities);
         StorageGameTests.register(REGISTRUM, bus);
     }

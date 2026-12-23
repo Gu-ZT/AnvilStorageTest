@@ -259,6 +259,12 @@ public final class StorageClientTest {
             command("setblock " + hopper + " minecraft:hopper[facing=down]");
             command("item replace block " + hopper + " container.0 with minecraft:iron_ingot 3");
         }, view -> hasIron(view, IRON + 3));
+        this.menuStep("按测试模组注册的堆叠上限排序", () -> input().click(176, 30), view -> {
+            var items = view.page().items();
+            return items.getFirst().resource().is(Items.IRON_PICKAXE) && items.get(1).resource().is(Items.ENDER_PEARL)
+                && items.get(2).amount() == 1;
+        });
+        this.capture("stack-size", 18, 52);
         this.menuStep("恢复槽位排序", () -> input().click(176, 30), view -> view.page().items().getFirst().amount() == 1);
         this.closeMenu();
     }
