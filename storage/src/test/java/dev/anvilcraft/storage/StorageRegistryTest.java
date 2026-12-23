@@ -7,6 +7,7 @@ import net.minecraft.resources.Identifier;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
@@ -16,19 +17,26 @@ class StorageRegistryTest {
 
     @Test
     void duplicateRegistrationLeavesBothMappingsAndSnapshotsIntact() {
-        var registry = new StorageRegistry<Object>();
-        var original = registry.register(this.first, new Object());
+        var registry = new StorageRegistry<List<String>>();
+        final var original = registry.register(this.first, new ArrayList<>());
         final var snapshot = registry.values();
-        var other = new Object();
+        // 内容相等的两个独立实例可以分别绑定，反查 ID 时不能按 equals 合并。
+        var other = new ArrayList<String>();
         Assertions.assertThrows(IllegalArgumentException.class, () -> registry.register(this.first, other));
         Assertions.assertThrows(IllegalArgumentException.class, () -> registry.register(this.second, original));
         Assertions.assertThrows(IllegalArgumentException.class, () -> registry.id(other));
         Assertions.assertSame(original, registry.find(this.first).orElseThrow());
         Assertions.assertEquals(this.first, registry.id(original));
         registry.register(this.second, other);
+        Assertions.assertEquals(this.first, registry.id(original));
+        Assertions.assertEquals(this.second, registry.id(other));
+        Assertions.assertSame(other, registry.find(this.second).orElseThrow());
         Assertions.assertEquals(List.of(original), snapshot);
         Assertions.assertThrows(UnsupportedOperationException.class, snapshot::clear);
-        Assertions.assertEquals(List.of(original, other), registry.values());
+        var entries = registry.values();
+        Assertions.assertEquals(2, entries.size());
+        Assertions.assertSame(original, entries.getFirst());
+        Assertions.assertSame(other, entries.getLast());
     }
 
     @Test

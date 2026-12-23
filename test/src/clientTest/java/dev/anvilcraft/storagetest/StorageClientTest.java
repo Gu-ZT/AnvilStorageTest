@@ -244,6 +244,10 @@ public final class StorageClientTest {
     }
 
     private void testTransfer() {
+        this.menuStep("Ctrl 左键取半组", () -> input().click(18, 52, InputConstants.MOUSE_BUTTON_LEFT, InputConstants.MOD_CONTROL),
+            view -> this.cursor(view, 32));
+        this.capture("half-stack", 83, 134);
+        this.menuStep("放回半组", () -> input().click(18, 52), view -> this.cursor(view, 0));
         this.menuStep("左键取整组", () -> input().click(18, 52), view -> this.cursor(view, 64));
         this.menuStep("右键存一件", () -> input().click(18, 52, InputConstants.MOUSE_BUTTON_RIGHT, 0), view -> this.cursor(view, 63));
         this.menuStep("左键存剩余", () -> input().click(18, 52), view -> this.cursor(view, 0));
@@ -264,7 +268,7 @@ public final class StorageClientTest {
             return items.getFirst().resource().is(Items.IRON_PICKAXE) && items.get(1).resource().is(Items.ENDER_PEARL)
                 && items.get(2).amount() == 1;
         });
-        this.capture("stack-size", 18, 52);
+        this.capture("stack-size", 5, 52);
         this.menuStep("恢复槽位排序", () -> input().click(176, 30), view -> view.page().items().getFirst().amount() == 1);
         this.closeMenu();
     }

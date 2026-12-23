@@ -99,11 +99,8 @@ final class StorageSession {
         return ResourceHandlerUtil.move(from, this.access, item -> true, amount, null);
     }
 
-    void take(ResourceHandler<ItemResource> to, ItemResource resource, boolean single) {
-        int limit = resource.getMaxStackSize();
-        if (single) {
-            limit = 1;
-        }
+    void take(ResourceHandler<ItemResource> to, ItemResource resource, int requested) {
+        int limit = Math.min(requested, resource.getMaxStackSize());
         try (var transaction = Transaction.openRoot()) {
             if (this.access.moveTo(to, resource, limit, transaction) > 0) {
                 transaction.commit();

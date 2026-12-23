@@ -3,6 +3,7 @@ package dev.anvilcraft.storagetest.client;
 import dev.anvilcraft.storage.StorageMode;
 import dev.anvilcraft.storage.StorageOrder;
 import dev.anvilcraft.storage.StoredItem;
+import dev.anvilcraft.storagetest.AnvilStorageTest;
 import dev.anvilcraft.storagetest.StorageMenu;
 import dev.anvilcraft.storagetest.network.SearchStoragePacket;
 import dev.anvilcraft.storagetest.network.StorageAction;
@@ -16,12 +17,19 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.client.network.ClientPacketDistributor;
+import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
+import java.util.SequencedMap;
+import java.util.function.BiPredicate;
 
 /// 物品区只绘制服务端发来的当前页。背包和鼠标持有物仍由原版菜单同步。
 public final class StorageScreen extends AbstractContainerScreen<StorageMenu> {
@@ -33,6 +41,18 @@ public final class StorageScreen extends AbstractContainerScreen<StorageMenu> {
     private static final List<String> SUFFIXES = List.of("", "k", "M", "G", "T", "P", "E");
     private static final int ACCENT = 0xff6de2c8;
     private static final int TEXT = 0xffeff4fa;
+    private static final SequencedMap<Identifier, BiPredicate<MouseButtonEvent, ItemStack>> SHORTCUTS = new LinkedHashMap<>();
+
+    static {
+        bindShortcut(StorageAction.STORE_STACK, (event, held) -> !held.isEmpty() && event.isLeftMouse());
+        bindShortcut(StorageAction.STORE_ONE, (event, held) -> !held.isEmpty() && event.isRightMouse());
+        bindShortcut(StorageAction.TAKE_STACK, (event, held) -> held.isEmpty() && event.isLeftMouse());
+        bindShortcut(StorageAction.TAKE_ONE, (event, held) -> held.isEmpty() && event.isRightMouse());
+        bindShortcut(StorageAction.TAKE_TO_INVENTORY, (event, held) -> held.isEmpty() && event.hasShiftDown());
+        bindShortcut(AnvilStorageTest.TAKE_HALF, (event, held) ->
+            held.isEmpty() && event.isLeftMouse() && event.hasControlDown() && !event.hasShiftDown());
+    }
+
     private String text = "";
     private StorageOrder order = StorageOrder.SLOT;
     private int searchDelay;
@@ -40,6 +60,23 @@ public final class StorageScreen extends AbstractContainerScreen<StorageMenu> {
 
     public StorageScreen(StorageMenu menu, Inventory inventory, Component title) {
         super(menu, inventory, title, 214, 230);
+    }
+
+    /// 在客户端初始化时为已注册的操作绑定左右键手势。后注册的手势优先，匹配器只读光标物品。
+    public static synchronized void bindShortcut(StorageAction action, BiPredicate<MouseButtonEvent, ItemStack> matches) {
+        var id = StorageAction.REGISTRY.id(action);
+        if (SHORTCUTS.putIfAbsent(id, Objects.requireNonNull(matches)) != null) {
+            throw new IllegalArgumentException("存储操作已绑定手势：" + id);
+        }
+    }
+
+    private static synchronized @Nullable StorageAction actionFor(MouseButtonEvent event, ItemStack held) {
+        for (var binding : SHORTCUTS.reversed().entrySet()) {
+            if (binding.getValue().test(event, held)) {
+                return StorageAction.REGISTRY.find(binding.getKey()).orElseThrow();
+            }
+        }
+        return null;
     }
 
     @Override
@@ -242,16 +279,12 @@ public final class StorageScreen extends AbstractContainerScreen<StorageMenu> {
         if (cell < 0 || view == null || !event.isLeftMouse() && !event.isRightMouse()) {
             return super.mouseClicked(event, doubleClick);
         }
+        var action = actionFor(event, this.menu.getCarried());
+        if (action == null) {
+            return super.mouseClicked(event, doubleClick);
+        }
         this.setFocused(null);
         this.pressedCell = true;
-        StorageAction action;
-        if (!this.menu.getCarried().isEmpty()) {
-            action = event.isRightMouse() ? StorageAction.STORE_ONE : StorageAction.STORE_STACK;
-        } else if (event.hasShiftDown()) {
-            action = StorageAction.TAKE_TO_INVENTORY;
-        } else {
-            action = event.isRightMouse() ? StorageAction.TAKE_ONE : StorageAction.TAKE_STACK;
-        }
         ClientPacketDistributor.sendToServer(new StorageClickPacket(this.menu.containerId, view.sequence(), cell, action));
         return true;
     }

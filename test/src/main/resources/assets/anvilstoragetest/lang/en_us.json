@@ -21,7 +21,7 @@
   "screen.anvilstoragetest.loading": "Loading storage…",
   "screen.anvilstoragetest.empty": "No matching items",
   "screen.anvilstoragetest.store": "Click to store, right-click for one. Shift-click inventory to deposit.",
-  "screen.anvilstoragetest.take": "Click for a stack, right-click for one, Shift-click to move to inventory.",
+  "screen.anvilstoragetest.take": "Left: stack, right: one, Ctrl-left: half stack, Shift: inventory.",
   "screen.anvilstoragetest.filter": "Search by @namespace, #tag, item ID or server name.",
   "item.anvilstoragetest.storage_sampler": "Storage Sampler",
   "message.anvilstoragetest.creative_only": "Only creative players can generate samples",

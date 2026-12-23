@@ -12,6 +12,7 @@ import dev.anvilcraft.lib.v2.util.nullness.NonNullBiConsumer;
 import dev.anvilcraft.storage.StorageLimits;
 import dev.anvilcraft.storage.StorageOrder;
 import dev.anvilcraft.storagetest.client.StorageScreen;
+import dev.anvilcraft.storagetest.network.StorageAction;
 import net.minecraft.core.UUIDUtil;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.CreativeModeTabs;
@@ -28,6 +29,8 @@ import java.util.UUID;
 @Mod(AnvilStorageTest.ID)
 public final class AnvilStorageTest {
     public static final String ID = "anvilstoragetest";
+    public static final StorageAction TAKE_HALF = StorageAction.REGISTRY.register(id("take_half"),
+        click -> click.take(Math.ceilDiv(click.stackSize(), 2)));
     private static final Registrum REGISTRUM = Registrum.create(ID).defaultCreativeTab(CreativeModeTabs.REDSTONE_BLOCKS);
     static final DataComponentEntry<UUID> STORAGE_ID = REGISTRUM.dataComponent("storage_id", UUID.class)
         .persistent(UUIDUtil.CODEC).networkSynchronized(UUIDUtil.STREAM_CODEC).register();
@@ -44,7 +47,7 @@ public final class AnvilStorageTest {
     public AnvilStorageTest(IEventBus bus) {
         var byStackSize = new StorageOrder(Comparator.comparingInt(item -> item.resource().getMaxStackSize()));
         StorageOrder.REGISTRY.register(id("stack_size"), byStackSize);
-        bus.addListener((RegisterPayloadHandlersEvent event) -> NetworkRegistrar.register(event.registrar("3"), ID));
+        bus.addListener((RegisterPayloadHandlersEvent event) -> NetworkRegistrar.register(event.registrar("4"), ID));
         bus.addListener(AnvilStorageTest::registerCapabilities);
         StorageGameTests.register(REGISTRUM, bus);
     }

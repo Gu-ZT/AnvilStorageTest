@@ -40,6 +40,7 @@ public final class StorageGameTests {
             "sampler", StorageGameTests::sampler,
             "cached_access", StorageGameTests::cachedAccess,
             "menu_transfer", StorageMenuTests::transfer,
+            "menu_actions", StorageMenuTests::actions,
             "menu_pages", StorageMenuTests::pages
         );
         tests.forEach((name, function) -> registrum.simple(name, Registries.TEST_FUNCTION, () -> function));

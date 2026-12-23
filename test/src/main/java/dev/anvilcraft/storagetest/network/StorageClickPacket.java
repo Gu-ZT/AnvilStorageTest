@@ -1,6 +1,5 @@
 package dev.anvilcraft.storagetest.network;
 
-import dev.anvilcraft.lib.v2.codec.StreamCodecUtil;
 import dev.anvilcraft.lib.v2.network.packet.IPacket;
 import dev.anvilcraft.lib.v2.network.packet.IServerboundPacket;
 import dev.anvilcraft.storagetest.AnvilStorageTest;
@@ -18,7 +17,7 @@ public record StorageClickPacket(int menuId, long sequence, int cell, StorageAct
         ByteBufCodecs.VAR_INT, StorageClickPacket::menuId,
         ByteBufCodecs.VAR_LONG, StorageClickPacket::sequence,
         ByteBufCodecs.VAR_INT, StorageClickPacket::cell,
-        StreamCodecUtil.enumStreamCodec(StorageAction.class), StorageClickPacket::action,
+        StorageAction.REGISTRY.streamCodec(), StorageClickPacket::action,
         StorageClickPacket::new
     );
 

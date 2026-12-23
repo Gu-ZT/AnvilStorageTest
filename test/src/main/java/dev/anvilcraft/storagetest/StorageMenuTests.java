@@ -82,6 +82,43 @@ final class StorageMenuTests {
         test.succeed();
     }
 
+    static void actions(GameTestHelper test) {
+        test.setBlock(POS, AnvilStorageTest.STATION.get());
+        var source = test.getBlockEntity(POS, StorageBlockEntity.class);
+        var storage = source.storage(test.getLevel());
+        var pearl = ItemResource.of(Items.ENDER_PEARL);
+        try (var transaction = Transaction.openRoot()) {
+            storage.insert(pearl, 40, transaction);
+            transaction.commit();
+        }
+        var player = open(test, source);
+        var menu = (StorageMenu) player.containerMenu;
+        final long sequence = Objects.requireNonNull(menu.view()).sequence();
+        new StorageClickPacket(menu.containerId, sequence - 1, 0, AnvilStorageTest.TAKE_HALF).handleOnServer(player);
+        new StorageClickPacket(menu.containerId, sequence, 1, AnvilStorageTest.TAKE_HALF).handleOnServer(player);
+        test.assertTrue(menu.getCarried().isEmpty() && storage.count(pearl) == 40, "扩展操作不能从旧页面或空格取物");
+        var buffer = new RegistryFriendlyByteBuf(Unpooled.buffer(), test.getLevel().registryAccess(), ConnectionType.NEOFORGE);
+        try {
+            var packet = new StorageClickPacket(menu.containerId, sequence, 0, AnvilStorageTest.TAKE_HALF);
+            StorageClickPacket.STREAM_CODEC.encode(buffer, packet);
+            StorageClickPacket.STREAM_CODEC.decode(buffer).handleOnServer(player);
+            test.assertTrue(menu.getCarried().getCount() == 8 && storage.count(pearl) == 32, "未按所选物品的堆叠上限取半组");
+            packet.handleOnServer(player);
+            test.assertTrue(menu.getCarried().getCount() == 8 && storage.count(pearl) == 32, "光标非空时不得继续取出");
+        } finally {
+            buffer.release();
+        }
+        new StorageClickPacket(menu.containerId, sequence, 1, StorageAction.STORE_STACK).handleOnServer(player);
+        test.assertTrue(menu.getCarried().isEmpty() && storage.count(pearl) == 40, "点击空格存入失败");
+        menu.transfer(player, sequence, 0, click -> {
+            click.take(-1);
+            click.take(Integer.MAX_VALUE);
+            click.takeToInventory(1);
+        });
+        test.assertTrue(menu.getCarried().getCount() == 16 && storage.count(pearl) == 24, "每次操作只能转移一次且最多一组");
+        test.succeed();
+    }
+
     static void pages(GameTestHelper test) {
         test.setBlock(POS, AnvilStorageTest.STATION.get());
         var source = test.getBlockEntity(POS, StorageBlockEntity.class);

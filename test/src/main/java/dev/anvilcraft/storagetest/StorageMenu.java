@@ -11,7 +11,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.item.ItemStack;
-import net.neoforged.neoforge.transfer.item.CarriedSlotWrapper;
+import net.neoforged.neoforge.transfer.item.ItemResource;
 import net.neoforged.neoforge.transfer.item.PlayerInventoryWrapper;
 import net.neoforged.neoforge.transfer.transaction.Transaction;
 import org.jspecify.annotations.Nullable;
@@ -113,21 +113,14 @@ public final class StorageMenu extends AbstractContainerMenu {
             || cell < 0 || cell >= PAGE_SIZE) {
             return;
         }
-        var cursor = CarriedSlotWrapper.of(this);
-        if (action == StorageAction.STORE_STACK || action == StorageAction.STORE_ONE) {
-            int count = this.getCarried().getCount();
-            if (action == StorageAction.STORE_ONE) {
-                count = Math.min(count, 1);
-            }
-            this.session.store(cursor, count);
-        } else if (this.getCarried().isEmpty() && cell < this.view.page().items().size()) {
-            var target = cursor;
-            if (action == StorageAction.TAKE_TO_INVENTORY) {
-                target = PlayerInventoryWrapper.of(player).getMainSlots();
-            }
-            var resource = this.view.page().items().get(cell).resource();
-            this.session.take(target, resource, action == StorageAction.TAKE_ONE);
+        var items = this.view.page().items();
+        var selected = ItemResource.EMPTY;
+        if (cell < items.size()) {
+            selected = items.get(cell).resource();
         }
+        var click = new StorageClick(selected, this.getCarried().getCount());
+        action.apply(click);
+        click.execute(this.session, player);
         this.broadcastChanges();
     }
 }

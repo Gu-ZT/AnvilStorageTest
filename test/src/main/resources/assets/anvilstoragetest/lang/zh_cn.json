@@ -21,7 +21,7 @@
   "screen.anvilstoragetest.loading": "正在同步库存…",
   "screen.anvilstoragetest.empty": "没有匹配的物品",
   "screen.anvilstoragetest.store": "手持物品点击存入，右键存一件；Shift 点击背包快速存入",
-  "screen.anvilstoragetest.take": "左键取一组，右键取一件，Shift 点击移入背包",
+  "screen.anvilstoragetest.take": "左键取一组，右键取一件，Ctrl 左键取半组，Shift 点击移入背包",
   "screen.anvilstoragetest.filter": "支持 @命名空间、#标签、物品 ID 和服务端名称",
   "item.anvilstoragetest.storage_sampler": "库存样本生成器",
   "message.anvilstoragetest.creative_only": "只有创造模式可以生成样本",
