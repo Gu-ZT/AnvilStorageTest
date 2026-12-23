@@ -30,22 +30,17 @@ public record StorageSnapshot(StorageLimits limits, List<StoredItem> items) {
         if (this.items.size() > this.limits.types()) {
             return DataResult.error(() -> "库存种类超出上限");
         }
-        long remaining = this.limits.space();
+        long occupied = 0;
         Set<ItemResource> seen = new HashSet<>();
         for (StoredItem entry : this.items) {
             ItemResource resource = entry.resource();
             if (resource.isEmpty() || !seen.add(resource)) {
                 return DataResult.error(() -> "库存存在空物品或重复物品：" + resource);
             }
-            if (this.limits.mode() == StorageMode.SHARED) {
-                int weight = StorageLimits.weight(resource);
-                if (entry.amount() > remaining / weight) {
-                    return DataResult.error(() -> "物品超出共享空间：" + resource);
-                }
-                remaining -= entry.amount() * weight;
-            } else if (entry.amount() > this.limits.capacity(resource)) {
-                return DataResult.error(() -> "物品超出独立容量：" + resource);
+            if (entry.amount() > this.limits.mode().capacity(this.limits, resource, occupied)) {
+                return DataResult.error(() -> "物品超出存储容量：" + resource);
             }
+            occupied += entry.amount() * this.limits.mode().cost(resource);
         }
         return DataResult.success(this);
     }

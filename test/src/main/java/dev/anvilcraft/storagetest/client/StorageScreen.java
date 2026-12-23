@@ -117,7 +117,8 @@ public final class StorageScreen extends AbstractContainerScreen<StorageMenu> {
         graphics.fill(9, 18, 205, 19, 0xff465568);
         var view = this.menu.view();
         if (view != null) {
-            graphics.fill(9, 18, 9 + (int) (196 * fullness(view)), 19, ACCENT);
+            double fullness = view.limits().fullness(view.usedSpace(), view.types());
+            graphics.fill(9, 18, 9 + (int) (196 * fullness), 19, ACCENT);
         }
         int hovered = this.cellAt(graphics.mouseX(), graphics.mouseY());
         for (int index = 0; index < StorageMenu.PAGE_SIZE; index++) {
@@ -132,20 +133,18 @@ public final class StorageScreen extends AbstractContainerScreen<StorageMenu> {
         graphics.pose().popMatrix();
     }
 
-    private static double fullness(StorageView view) {
-        return switch (view.limits().mode()) {
-            case SHARED -> (double) view.usedSpace() / Math.max(1, view.limits().space());
-            case PER_TYPE -> (double) view.types() / Math.max(1, view.limits().types());
-            case UNLIMITED -> 0;
-        };
-    }
-
     private static Component capacity(StorageView view) {
-        return switch (view.limits().mode()) {
-            case SHARED -> label("space", view.usedSpace(), view.limits().space());
-            case PER_TYPE -> label("types", view.types(), view.limits().types());
-            case UNLIMITED -> label("unlimited", view.types());
-        };
+        var limits = view.limits();
+        if (limits.mode().sharesSpace()) {
+            return label("space", view.usedSpace(), limits.space());
+        }
+        if (limits.types() != Integer.MAX_VALUE) {
+            return label("types", view.types(), limits.types());
+        }
+        if (limits.mode().hasTypeLimit()) {
+            return label("total", view.types());
+        }
+        return label("unlimited", view.types());
     }
 
     @Override
@@ -178,8 +177,13 @@ public final class StorageScreen extends AbstractContainerScreen<StorageMenu> {
             var lines = new ArrayList<Component>();
             lines.add(this.title);
             lines.add(capacity);
-            if (view.limits().mode() == StorageMode.PER_TYPE) {
-                lines.add(label("per_type", view.limits().space()));
+            var limits = view.limits();
+            if (limits.mode().sharesSpace() && limits.types() != Integer.MAX_VALUE) {
+                lines.add(label("types", view.types(), limits.types()));
+            }
+            if (limits.mode().hasTypeLimit()) {
+                var id = StorageMode.REGISTRY.id(limits.mode());
+                lines.add(Component.translatableWithFallback(id.toLanguageKey("storage_mode"), id.toString(), limits.space()));
             }
             lines.add(label("filter"));
             graphics.setTooltipForNextFrame(this.font, lines, Optional.empty(), graphics.mouseX(), graphics.mouseY());

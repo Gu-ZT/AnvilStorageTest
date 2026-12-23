@@ -3,7 +3,6 @@ package dev.anvilcraft.storagetest;
 import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.logging.LogUtils;
 import dev.anvilcraft.storage.StorageLimits;
-import dev.anvilcraft.storage.StorageMode;
 import dev.anvilcraft.storagetest.client.StorageScreen;
 import dev.anvilcraft.storagetest.network.StorageView;
 import net.minecraft.client.Minecraft;
@@ -166,7 +165,7 @@ public final class StorageClientTest {
             use(4, pos);
             use(8, pos);
         }, view -> view.limits().equals(limits) && view.types() == 48 && view.page().items().size() == 36
-            && view.page().pages() == 2 && (limits.mode() != StorageMode.SHARED || view.usedSpace() == 1707));
+            && view.page().pages() == 2 && (!limits.mode().sharesSpace() || view.usedSpace() == 1707));
         this.capture(name, 5, 52);
     }
 

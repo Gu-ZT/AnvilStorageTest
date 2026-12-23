@@ -36,9 +36,7 @@ public final class ItemStorage implements ResourceHandler<ItemResource> {
         for (StoredItem entry : snapshot.items()) {
             this.positions.put(entry.resource(), this.slots.size());
             this.slots.add(entry);
-            if (this.limits.mode() == StorageMode.SHARED) {
-                this.usedSpace += entry.amount() * StorageLimits.weight(entry.resource());
-            }
+            this.usedSpace += entry.amount() * this.limits.mode().cost(entry.resource());
         }
     }
 
@@ -64,13 +62,7 @@ public final class ItemStorage implements ResourceHandler<ItemResource> {
 
     /// 返回共享空间或种类配额的占用比例。无限且不限种类时返回零。
     public double fullness() {
-        if (this.limits.mode() == StorageMode.SHARED && this.limits.space() > 0) {
-            return (double) this.usedSpace / this.limits.space();
-        }
-        if (this.limits.types() == 0 || this.limits.types() == Integer.MAX_VALUE) {
-            return 0;
-        }
-        return (double) this.types() / this.limits.types();
+        return this.limits.fullness(this.usedSpace, this.types());
     }
 
     /// 在当前事务中增加容量。拒绝改变计量模式或缩小已有配额。
@@ -78,10 +70,18 @@ public final class ItemStorage implements ResourceHandler<ItemResource> {
         if (next.mode() != this.limits.mode() || next.types() < this.limits.types() || next.space() < this.limits.space()) {
             throw new IllegalArgumentException("扩容必须保留模式且不能缩减配额");
         }
-        if (!next.equals(this.limits)) {
-            this.journal.updateSnapshots(transaction);
-            this.limits = next;
+        if (next.equals(this.limits)) {
+            return;
         }
+        if (next.mode().hasTypeLimit()) {
+            for (StoredItem entry : this.slots) {
+                if (entry.amount() > 0 && entry.amount() > next.capacity(entry.resource())) {
+                    throw new IllegalArgumentException("扩容后的单种上限低于现有库存：" + entry.resource());
+                }
+            }
+        }
+        this.journal.updateSnapshots(transaction);
+        this.limits = next;
     }
 
     /// 返回独立的只读快照。事务内可以看到尚未提交的修改，持久化应在提交后执行。
@@ -126,12 +126,10 @@ public final class ItemStorage implements ResourceHandler<ItemResource> {
         if (index < 0 || index >= this.size()) {
             return 0;
         }
-        if (this.limits.mode() != StorageMode.SHARED) {
-            return this.limits.capacity(resource);
-        }
         StoredItem current = this.entry(index);
-        long released = current.amount() * StorageLimits.weight(current.resource());
-        return (this.limits.space() - this.usedSpace + released) / StorageLimits.weight(resource);
+        var mode = this.limits.mode();
+        long released = current.amount() * mode.cost(current.resource());
+        return mode.capacity(this.limits, resource, this.usedSpace - released);
     }
 
     /// 判断槽位能否容纳至少一件该类物品，不考虑当前占用。
@@ -166,10 +164,11 @@ public final class ItemStorage implements ResourceHandler<ItemResource> {
             return 0;
         }
         long available = this.getCapacityAsLong(index, resource) - current.amount();
-        int inserted = (int) Math.min(available, amount);
-        if (inserted > 0) {
-            this.change(index, resource, inserted, transaction);
+        if (available <= 0) {
+            return 0;
         }
+        int inserted = (int) Math.min(available, amount);
+        this.change(index, resource, inserted, transaction);
         return inserted;
     }
 
@@ -202,14 +201,13 @@ public final class ItemStorage implements ResourceHandler<ItemResource> {
     }
 
     private void change(int index, ItemResource resource, int delta, TransactionContext transaction) {
+        int cost = this.limits.mode().cost(resource);
         StoredItem previous = this.entry(index);
         this.journal.record(index, previous, transaction);
         if (index == this.slots.size()) {
             this.slots.add(StoredItem.EMPTY);
         }
-        if (this.limits.mode() == StorageMode.SHARED) {
-            this.usedSpace += (long) delta * StorageLimits.weight(resource);
-        }
+        this.usedSpace += (long) delta * cost;
         long amount = previous.amount() + delta;
         this.replace(index, amount == 0 ? StoredItem.EMPTY : new StoredItem(resource, amount));
     }

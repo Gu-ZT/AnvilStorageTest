@@ -40,7 +40,7 @@ public final class AnvilStorageTest {
     static final MenuEntry<StorageMenu> MENU = REGISTRUM.menu("storage", StorageMenu::client, () -> StorageScreen::new).register();
 
     public AnvilStorageTest(IEventBus bus) {
-        bus.addListener((RegisterPayloadHandlersEvent event) -> NetworkRegistrar.register(event.registrar("1"), ID));
+        bus.addListener((RegisterPayloadHandlersEvent event) -> NetworkRegistrar.register(event.registrar("2"), ID));
         bus.addListener(AnvilStorageTest::registerCapabilities);
         StorageGameTests.register(REGISTRUM, bus);
     }

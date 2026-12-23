@@ -289,4 +289,63 @@ class ItemStorageTest {
             buffer.release();
         }
     }
+
+    @Test
+    void customModeCombinesSharedSpaceAndPerTypeLimitsAcrossReloads() {
+        var id = Identifier.fromNamespaceAndPath("example", "hybrid");
+        var mode = StorageMode.REGISTRY.register(id, new StorageMode(item -> 3, (limits, item) -> 4));
+        var limits = new StorageLimits(mode, 3, 17);
+        var storage = new ItemStorage(limits, this.changes::incrementAndGet);
+        try (var root = Transaction.openRoot()) {
+            Assertions.assertEquals(4, storage.insert(this.stone, 9, root));
+            Assertions.assertEquals(1, storage.insert(this.pearl, 9, root));
+            Assertions.assertEquals(0, storage.insert(this.sword, 1, root));
+            Assertions.assertEquals(4, storage.getCapacityAsLong(storage.findSlot(this.stone), this.stone));
+            try (var nested = Transaction.open(root)) {
+                storage.extract(this.stone, 3, nested);
+                Assertions.assertEquals(3, storage.insert(this.pearl, 9, nested));
+            }
+            Assertions.assertEquals(1, storage.count(this.pearl));
+            Assertions.assertEquals(15, storage.usedSpace());
+            root.commit();
+        }
+        var registry = RegistryLayer.createRegistryAccess().compositeAccess();
+        var ops = registry.createSerializationContext(NbtOps.INSTANCE);
+        var tag = StorageSnapshot.CODEC.encodeStart(ops, storage.snapshot()).getOrThrow();
+        var loaded = StorageSnapshot.CODEC.parse(ops, tag).getOrThrow().open(this.changes::incrementAndGet);
+        Assertions.assertEquals(storage.snapshot(), loaded.snapshot());
+        Assertions.assertEquals(storage.usedSpace(), loaded.usedSpace());
+        Assertions.assertEquals(15d / 17, loaded.fullness());
+        var buffer = new RegistryFriendlyByteBuf(Unpooled.buffer(), registry, ConnectionType.NEOFORGE);
+        try {
+            StorageLimits.STREAM_CODEC.encode(buffer, limits);
+            Assertions.assertEquals(limits, StorageLimits.STREAM_CODEC.decode(buffer));
+        } finally {
+            buffer.release();
+        }
+        var tooMany = new StorageSnapshot(limits, List.of(new StoredItem(this.stone, 5)));
+        var tooHeavy = new StorageSnapshot(limits, List.of(new StoredItem(this.stone, 3), new StoredItem(this.pearl, 3)));
+        Assertions.assertThrows(IllegalArgumentException.class, () -> tooMany.open(this.changes::incrementAndGet));
+        Assertions.assertThrows(IllegalArgumentException.class, () -> tooHeavy.open(this.changes::incrementAndGet));
+    }
+
+    @Test
+    void invalidCustomRulesCannotCorruptInventory() {
+        var free = StorageMode.REGISTRY.register(Identifier.parse("example:free"), new StorageMode(item -> 0, null));
+        var shrinking = StorageMode.REGISTRY.register(Identifier.parse("example:shrinking"),
+            new StorageMode(null, (limits, item) -> 10 - limits.space()));
+        var invalid = new ItemStorage(new StorageLimits(free, 2, 9), this.changes::incrementAndGet);
+        var storage = new ItemStorage(new StorageLimits(shrinking, 2, 5), this.changes::incrementAndGet);
+        try (var transaction = Transaction.openRoot()) {
+            Assertions.assertThrows(IllegalArgumentException.class, () -> invalid.insert(this.stone, 1, transaction));
+            Assertions.assertEquals(5, storage.insert(this.stone, 10, transaction));
+            Assertions.assertThrows(IllegalArgumentException.class, () -> storage.expand(new StorageLimits(shrinking, 2, 6), transaction));
+            Assertions.assertThrows(IllegalArgumentException.class, () -> storage.expand(new StorageLimits(shrinking, 2, 11), transaction));
+            transaction.commit();
+        }
+        Assertions.assertEquals(0, invalid.types());
+        Assertions.assertEquals(0, invalid.revision());
+        Assertions.assertEquals(5, storage.limits().space());
+        Assertions.assertEquals(5, storage.count(this.stone));
+    }
 }

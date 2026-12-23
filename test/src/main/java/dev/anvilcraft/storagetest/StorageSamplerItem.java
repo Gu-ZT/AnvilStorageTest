@@ -1,7 +1,6 @@
 package dev.anvilcraft.storagetest;
 
 import dev.anvilcraft.storage.ItemStorage;
-import dev.anvilcraft.storage.StorageMode;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
@@ -55,7 +54,8 @@ public final class StorageSamplerItem extends Item {
             if (storage.insert(iron, 512, transaction) != 512) {
                 return false;
             }
-            if (storage.limits().mode() == StorageMode.UNLIMITED
+            long capacity = storage.getCapacityAsLong(storage.findSlot(iron), iron);
+            if (capacity - storage.count(iron) >= Integer.MAX_VALUE
                 && storage.insert(iron, Integer.MAX_VALUE, transaction) != Integer.MAX_VALUE) {
                 return false;
             }

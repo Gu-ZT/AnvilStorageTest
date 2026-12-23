@@ -2,32 +2,29 @@ package dev.anvilcraft.storage;
 
 import com.mojang.serialization.Codec;
 import dev.anvilcraft.lib.v2.codec.CodecUtil;
-import dev.anvilcraft.lib.v2.codec.StreamCodecUtil;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.util.ExtraCodecs;
-import net.minecraft.util.StringRepresentable;
 import net.neoforged.neoforge.transfer.item.ItemResource;
 
 import java.util.Objects;
 
-/// 以原版 64 件一组的物品为基准描述存储容量。不可堆叠物品每件占 64 单位。
+/// 描述存储容量。内置的有限容量模式以 64 件一组为基准，不可堆叠物品每件占 64 单位。
 ///
-/// @param mode 空间计量范围
+/// @param mode 在 [StorageMode#REGISTRY] 注册的容量规则
 /// @param types 最多同时保存的物品种类数
-/// @param space 共享或每种物品独享的空间，`UNLIMITED` 模式不使用此值
+/// @param space 由模式解释的空间配额，`UNLIMITED` 模式不使用此值
 public record StorageLimits(StorageMode mode, int types, long space) {
-    private static final Codec<StorageMode> MODE_CODEC = StringRepresentable.fromEnum(StorageMode::values);
     static final Codec<StorageLimits> CODEC = CodecUtil.mapCodec(
-        MODE_CODEC.fieldOf("mode").forGetter(StorageLimits::mode),
+        StorageMode.CODEC.fieldOf("mode").forGetter(StorageLimits::mode),
         Codec.intRange(0, Integer.MAX_VALUE).fieldOf("types").forGetter(StorageLimits::types),
         ExtraCodecs.NON_NEGATIVE_LONG.fieldOf("space").forGetter(StorageLimits::space),
         StorageLimits::new
     ).codec();
     /// 界面只需同步容量参数和当前页，不必传输整份库存。
     public static final StreamCodec<RegistryFriendlyByteBuf, StorageLimits> STREAM_CODEC = StreamCodec.composite(
-        StreamCodecUtil.enumStreamCodec(StorageMode.class), StorageLimits::mode,
+        StorageMode.REGISTRY.streamCodec(), StorageLimits::mode,
         ByteBufCodecs.VAR_INT, StorageLimits::types,
         ByteBufCodecs.VAR_LONG, StorageLimits::space,
         StorageLimits::new
@@ -35,7 +32,7 @@ public record StorageLimits(StorageMode mode, int types, long space) {
 
     /// 创建容量限制。任一限制为零时，受该限制约束的新增物品无法存入。
     public StorageLimits {
-        Objects.requireNonNull(mode);
+        StorageMode.REGISTRY.id(Objects.requireNonNull(mode));
         if (types < 0 || space < 0) {
             throw new IllegalArgumentException("种类数和空间不能为负数");
         }
@@ -66,9 +63,17 @@ public record StorageLimits(StorageMode mode, int types, long space) {
 
     /// 计算不考虑其他物品占用时该物品的数量上限。
     public long capacity(ItemResource resource) {
-        if (this.mode == StorageMode.UNLIMITED) {
-            return Long.MAX_VALUE;
+        return this.mode.capacity(this, resource, 0);
+    }
+
+    /// 用共享空间计算进度；不使用共享空间时显示种类配额的进度。无配额或配额为零时返回零。
+    public double fullness(long usedSpace, int usedTypes) {
+        if (this.mode.sharesSpace() && this.space > 0) {
+            return (double) usedSpace / this.space;
         }
-        return this.space / weight(resource);
+        if (this.types == 0 || this.types == Integer.MAX_VALUE) {
+            return 0;
+        }
+        return (double) usedTypes / this.types;
     }
 }
