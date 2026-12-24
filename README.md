@@ -96,13 +96,13 @@ StorageScreen.bindShortcut(action, (event, held) -> held.isEmpty() && event.isLe
 ./gradlew.bat :test:runData
 ```
 
-- `build` 包含库存单元测试及库 Javadoc。`storage/build/libs/` 包含库、源码和文档；`test/build/libs/anvil-storage-test-0.1.0.jar` 已包含库及 JarJar 依赖。
+- `build` 编译库与测试模组、生成库 Javadoc 并运行 `src/test` 中的纯算法单元测试（游戏逻辑、序列化、网络与界面行为由 `runGameTestServer` 和 `runClientTest` 验证）。`storage/build/libs/` 包含库、源码和文档；`test/build/libs/anvil-storage-test-0.1.0.jar` 已包含库及 JarJar 依赖。
 - `runGameTestServer` 单独启动无图形界面的测试服务端，覆盖掉落与重新放置、漏斗、模拟传输、缓存入口、样本生成、菜单转移、扩展操作和分页。模拟连接会执行 RPC 注册和发送端编码，不代替真实客户端的界面验证。
 - `runClientTest` 启动有图形界面的 26.4.1 客户端，在 `test/build/client-test/` 创建独立的创造模式超平坦世界。通过客户端输入处理器操作菜单，检查四种设备、按名称和标签搜索、扩展排序、双向翻页、取半组、光标与背包转移、漏斗刷新、拆放与重进世界。运行期间请勿操作这个游戏窗口。
-- 客户端回归结束后自动退出。`test/build/client-test/logs/latest.log` 记录每步结果，全部通过时输出 `STORAGE_CLIENT_TEST_PASS`；截图保存在`test/build/client-test/screenshots/` 中。每轮创建新世界，测试世界和截图均可由 `:test:clean` 清理。普通 `runClient` 使用独立的 `test/run-26.4.1/`，不会执行回归用例。
+- 客户端回归结束后自动退出。`test/build/client-test/logs/latest.log` 记录每步结果，全部通过时输出 `STORAGE_CLIENT_TEST_PASS`；截图保存在 `test/build/client-test/screenshots/` 中。每轮创建新世界，测试世界和截图均可由 `:test:clean` 清理。普通 `runClient` 使用独立的 `test/run-26.4.1/`，不会执行回归用例。
 - `runData` 将 Registrum 的生成结果输出到 `test/build/generated-data/`，不会覆盖 `src/main/resources` 中实际使用的模型、语言和掉落表。
 
-代码风格以参考版本的 `style.xml` 为准。将该文件保存到 `.gradle/style.xml`，执行以下命令启用零警告 Checkstyle 检查。库的公开类型和方法使用 `///` Markdown Javadoc，类型独立成文件。
+代码风格以参考版本的 `style.xml` 为准。将该文件保存到 `.gradle/style.xml`，执行以下命令启用零警告 Checkstyle 检查。所有公开类型、构造器与非 `@Override` 方法使用 `///` Markdown Javadoc，类型独立成文件。开发规范见 [AGENTS.md](AGENTS.md)。
 
 ```powershell
 ./gradlew.bat check '-PanvilStyle=.gradle/style.xml'

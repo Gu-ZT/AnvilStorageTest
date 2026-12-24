@@ -58,11 +58,19 @@ public final class StorageScreen extends AbstractContainerScreen<StorageMenu> {
     private int searchDelay;
     private boolean pressedCell;
 
+    /// 创建存储界面实例并设置窗口尺寸。
+    ///
+    /// @param menu 绑定的存储菜单
+    /// @param inventory 玩家背包
+    /// @param title 界面标题
     public StorageScreen(StorageMenu menu, Inventory inventory, Component title) {
         super(menu, inventory, title, 214, 230);
     }
 
     /// 在客户端初始化时为已注册的操作绑定左右键手势。后注册的手势优先，匹配器只读光标物品。
+    ///
+    /// @param action 已注册的存储点击操作
+    /// @param matches 鼠标事件与当前光标物品的匹配条件
     public static synchronized void bindShortcut(StorageAction action, BiPredicate<MouseButtonEvent, ItemStack> matches) {
         var id = StorageAction.REGISTRY.id(action);
         if (SHORTCUTS.putIfAbsent(id, Objects.requireNonNull(matches)) != null) {

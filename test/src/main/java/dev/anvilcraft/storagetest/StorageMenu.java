@@ -18,6 +18,7 @@ import org.jspecify.annotations.Nullable;
 
 /// 只有玩家背包使用原版槽位。仓库条目是只读页面，不把大数量塞进原版物品栈。
 public final class StorageMenu extends AbstractContainerMenu {
+    /// 每页展示的仓储条目格位数。
     public static final int PAGE_SIZE = 36;
     private final Player owner;
     private final @Nullable StorageSession session;
@@ -39,16 +40,26 @@ public final class StorageMenu extends AbstractContainerMenu {
         this.addStandardInventorySlots(inventory, 26, 148);
     }
 
+    /// 返回当前菜单持有的只读页面视图，尚未收到服务端同步时返回 `null`。
+    ///
+    /// @return 当前页面视图，未同步时为 `null`
     public @Nullable StorageView view() {
         return this.view;
     }
 
+    /// 在客户端接收服务端推送的页面视图，忽略菜单 ID 不匹配或序号过旧的更新。
+    ///
+    /// @param next 服务端下发的页面视图
     public void receive(StorageView next) {
         if (this.session == null && this.containerId == next.menuId() && (this.view == null || next.sequence() >= this.view.sequence())) {
             this.view = next;
         }
     }
 
+    /// 在服务端更新当前会话的检索条件与目标页码，等待下一次刷新发送结果。
+    ///
+    /// @param query 检索条件与排序规则
+    /// @param index 目标页码，从零开始
     public void search(StorageQuery query, int index) {
         if (this.session != null) {
             this.session.search(query, index);
@@ -108,6 +119,12 @@ public final class StorageMenu extends AbstractContainerMenu {
         return before;
     }
 
+    /// 在服务端校验玩家状态、页面序号与格位范围后，执行指定的存储点击操作并同步变更。
+    ///
+    /// @param player 触发点击的玩家
+    /// @param sequence 客户端提交的页面序号
+    /// @param cell 页面内的格位索引
+    /// @param action 本次点击对应的存储操作
     public void transfer(Player player, long sequence, int cell, StorageAction action) {
         if (this.session == null || !this.canTransfer(player) || this.view == null || sequence != this.view.sequence()
             || cell < 0 || cell >= PAGE_SIZE) {

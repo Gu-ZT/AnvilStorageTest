@@ -8,6 +8,10 @@ import java.lang.reflect.Method;
 
 /// RPC 仅下发只读页面。关闭菜单或切换容器后，迟到的响应不再生效。
 public final class StorageViewValidator implements IRemoteCallableValidator {
+    /// 创建只读视图 RPC 校验器。
+    public StorageViewValidator() {
+    }
+
     @Override
     public boolean validate(IPayloadContext context, Method method, Object[] arguments) {
         return context.flow().isClientbound()

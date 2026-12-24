@@ -51,6 +51,7 @@ public final class StorageClientTest {
     private int frames;
     private volatile boolean captured;
 
+    /// 当启用 `anvilstoragetest.clientTest` 系统属性时，注册客户端刻与渲染帧监听器以驱动测试步骤。
     public StorageClientTest() {
         if (Boolean.getBoolean("anvilstoragetest.clientTest")) {
             NeoForge.EVENT_BUS.addListener(this::tick);

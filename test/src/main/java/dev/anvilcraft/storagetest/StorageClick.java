@@ -22,11 +22,15 @@ public final class StorageClick {
     }
 
     /// 服务端页面中点击的物品，空格返回空资源。
+    ///
+    /// @return 被点击格位对应的物品资源
     public ItemResource selected() {
         return this.selected;
     }
 
     /// 所选物品的一组数量，空格返回零。
+    ///
+    /// @return 所选物品的最大堆叠数，空格为 `0`
     public int stackSize() {
         if (this.selected.isEmpty()) {
             return 0;
@@ -35,11 +39,15 @@ public final class StorageClick {
     }
 
     /// 服务端光标实际持有的数量。
+    ///
+    /// @return 光标持有的物品数量
     public int carriedCount() {
         return this.carriedCount;
     }
 
     /// 从光标存入最多指定数量的物品，允许点击空格存入。
+    ///
+    /// @param limit 本次最多存入的数量上限
     public void store(int limit) {
         if (this.transfer == null && limit > 0 && this.carriedCount > 0) {
             int amount = Math.min(limit, this.carriedCount);
@@ -48,11 +56,15 @@ public final class StorageClick {
     }
 
     /// 光标为空时将选中的物品取到背包，最多一组。
+    ///
+    /// @param limit 本次最多取出的数量上限
     public void takeToInventory(int limit) {
         this.take(limit, player -> PlayerInventoryWrapper.of(player).getMainSlots());
     }
 
     /// 将选中的物品取到空光标，最多一组。
+    ///
+    /// @param limit 本次最多取出的数量上限
     public void take(int limit) {
         this.take(limit, player -> CarriedSlotWrapper.of(player.containerMenu));
     }
